@@ -16,9 +16,11 @@ from pydantic import ValidationError
 from causalimpact.dashboard.adapters import (
     balance_frame,
     diagnostic_summary_frame,
+    donor_weights_frame,
     event_study_frame,
     overlap_frame,
     srm_frame,
+    synthetic_path_frame,
     weights_frame,
 )
 from causalimpact.services.analysis import AnalysisResult
@@ -78,10 +80,20 @@ def main() -> None:
         for finding in diag.findings:
             st.warning(f"[{finding.severity}] {finding.code}: {finding.message}")
 
-    if result.estimate is not None and "weights" in result.estimate.details:
+    if result.estimate is None:
+        return
+    details = dict(result.estimate.details)
+    if result.estimate.estimator == "synthetic_control" and "path" in details:
+        st.subheader("treated vs. synthetic")
+        st.caption(f"AnalysisRun {run_id} · treatment period {details.get('treatment_period')}")
+        st.line_chart(synthetic_path_frame(details, run_id), x="period", y=["treated", "synthetic"])
+        st.subheader("donor weights")
+        st.caption(f"AnalysisRun {run_id}")
+        st.bar_chart(donor_weights_frame(details, run_id), x="donor", y="weight")
+    elif "weights" in details:
         st.subheader("weights")
         st.caption(f"AnalysisRun {run_id}")
-        st.dataframe(weights_frame(dict(result.estimate.details), run_id))
+        st.dataframe(weights_frame(details, run_id))
 
 
 main()

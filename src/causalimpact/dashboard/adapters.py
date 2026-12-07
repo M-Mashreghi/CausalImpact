@@ -97,6 +97,29 @@ def weights_frame(estimate_details: dict[str, Any], run_id: str) -> pd.DataFrame
     return _with_run(pd.DataFrame(rows), run_id)
 
 
+def synthetic_path_frame(estimate_details: dict[str, Any], run_id: str) -> pd.DataFrame:
+    """Treated vs. synthetic outcome path of a synthetic-control estimate."""
+    path = estimate_details.get("path")
+    if not isinstance(path, list):
+        raise ValueError("estimate details carry no synthetic-control path")
+    frame = pd.DataFrame(path)[["period", "treated", "synthetic", "gap"]]
+    return _with_run(frame.sort_values("period").reset_index(drop=True), run_id)
+
+
+def donor_weights_frame(
+    estimate_details: dict[str, Any], run_id: str, min_weight: float = 1e-3
+) -> pd.DataFrame:
+    """Donor units with a non-negligible synthetic-control weight, largest first."""
+    weights = estimate_details.get("weights")
+    if not isinstance(weights, dict) or not all(
+        isinstance(w, int | float) for w in weights.values()
+    ):
+        raise ValueError("estimate details carry no donor weights")
+    rows = [{"donor": donor, "weight": float(w)} for donor, w in weights.items() if w >= min_weight]
+    frame = pd.DataFrame(rows, columns=["donor", "weight"])
+    return _with_run(frame.sort_values("weight", ascending=False).reset_index(drop=True), run_id)
+
+
 def event_study_frame(result: DiagnosticResult, run_id: str) -> pd.DataFrame:
     m = _metrics(result, "event_study_twfe")
     frame = pd.DataFrame(m["coefficients"])[
